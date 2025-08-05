@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Lista de Presença – II Semana de Ciências Contábeis</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background-color: #fde4ec;
+      background-image: url('./watermarked_bg.png');
+      background-repeat: repeat;
+      background-attachment: fixed;
+      background-size: 300px;
+      padding: 20px;
+    }
+    h2 {
+      text-align: center;
+      color: #333;
+    }
+    form {
+      background: white;
+      padding: 20px;
+      border-radius: 10px;
+      max-width: 400px;
+      margin: auto;
+      box-shadow: 0 0 15px rgba(0,0,0,0.1);
+    }
+    label {
+      display: block;
+      margin-top: 10px;
+      font-weight: bold;
+    }
+    input, select, button {
+      width: 100%;
+      padding: 8px;
+      margin-top: 5px;
+      box-sizing: border-box;
+    }
+    button {
+      background-color: #f48fb1;
+      color: white;
+      border: none;
+      font-weight: bold;
+      margin-top: 15px;
+      cursor: pointer;
+    }
+    .message {
+      margin-top: 15px;
+      font-weight: bold;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <h2>Lista de Presença – II Semana de Ciências Contábeis</h2>
+  <form id="presencaForm">
+    <label for="nome">Nome completo:</label>
+    <input type="text" id="nome" name="nome" required />
+
+    <label for="email">E-mail:</label>
+    <input type="email" id="email" name="email" required />
+
+    <label for="matricula">Matrícula:</label>
+    <input type="text" id="matricula" name="matricula" />
+
+    <label for="turma">Turma:</label>
+    <input type="text" id="turma" name="turma" required />
+
+    <label for="tipo">Tipo:</label>
+    <select id="tipo" name="tipo" required>
+      <option value="">Selecione...</option>
+      <option value="Aluno">Aluno</option>
+      <option value="Comunidade Externa">Comunidade Externa</option>
+    </select>
+
+    <button type="submit">Confirmar Presença</button>
+    <div class="message" id="mensagem"></div>
+  </form>
+
+  <script>
+    const form = document.getElementById('presencaForm');
+    const mensagem = document.getElementById('mensagem');
+
+    const LAT_EVENTO = -9.974958;
+    const LNG_EVENTO = -67.809963;
+    const RAIO_MAX_METROS = 500;
+
+    function calcularDistancia(lat1, lon1, lat2, lon2) {
+      const R = 6371e3;
+      const toRad = (x) => x * Math.PI / 180;
+      const dLat = toRad(lat2 - lat1);
+      const dLon = toRad(lon2 - lon1);
+      const a = Math.sin(dLat / 2) ** 2 +
+                Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+                Math.sin(dLon / 2) ** 2;
+      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      return R * c;
+    }
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      mensagem.textContent = "Verificando localização...";
+
+      const hora = new Date().getHours();
+      if (hora < 7 || hora >= 17) {
+        mensagem.textContent = "Fora do horário de presença. Permitido entre 7h e 17h.";
+        return;
+      }
+
+      if (!navigator.geolocation) {
+        mensagem.textContent = "Geolocalização não suportada neste navegador.";
+        return;
+      }
+
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          const lat = position.coords.latitude;
+          const lng = position.coords.longitude;
+          const distancia = calcularDistancia(lat, lng, LAT_EVENTO, LNG_EVENTO);
+
+          if (distancia > RAIO_MAX_METROS) {
+            mensagem.textContent = "Você não pode assinar a presença pois não está no local desse evento.";
+            return;
+          }
+
+          const formData = new FormData(form);
+          mensagem.textContent = "Enviando...";
+
+          fetch('https://script.google.com/macros/s/AKfycbw9e_6bEcGh-5u63f1-owZs06Q3WdbJ-kduHzvhtroHbhfM3ZUIQt6Fk6X2FHpTC0O7/exec', {
+            method: 'POST',
+            body: formData
+          })
+          .then(response => response.text())
+          .then(data => {
+            if (data.toLowerCase().includes("sucesso")) {
+              mensagem.textContent = "Presença registrada com sucesso!";
+              form.reset();
+            } else if (data.toLowerCase().includes("já assinou")) {
+              mensagem.textContent = "Você já assinou a presença hoje e não pode assinar por outra pessoa.";
+            } else {
+              mensagem.textContent = "Erro ao registrar presença. Tente novamente.";
+            }
+          })
+          .catch(error => {
+            console.error('Erro:', error);
+            mensagem.textContent = "Erro ao registrar presença. Tente novamente.";
+          });
+        },
+        (error) => {
+          mensagem.textContent = "Não foi possível obter sua localização.";
+        }
+      );
+    });
+  </script>
+</body>
+</html>
